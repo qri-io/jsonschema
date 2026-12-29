@@ -118,6 +118,34 @@ func main() {
 // /friends/0: {"firstName":"Nas"} "lastName" value is required
 ```
 
+## Sharing schemas in memory
+
+Give each document an absolute `$id`. Call `common.Register("", registry)`
+on the **schema** before validating documents that refer to it. This computes
+the document URI from `$id`. Calling `registry.Register(common)` directly
+on a freshly parsed schema skips that step. Use `registry.GetKnown(uri)` to
+check registration without attempting a remote fetch.
+
+```go
+common := jsonschema.Must(`{
+  "$id": "https://example.org/schemas/common.json",
+  "$defs": {"name": {"type": "string"}}
+}`)
+common.Register("", jsonschema.GetSchemaRegistry())
+
+input := jsonschema.Must(`{
+  "$id": "https://example.org/schemas/input.json",
+  "type": "object",
+  "properties": {"name": {"$ref": "common.json#/$defs/name"}}
+}`)
+errs, err := input.ValidateBytes(context.Background(), []byte(`{"name":"Ada"}`))
+```
+
+Here the relative reference resolves against the input schema's `$id` to
+`https://example.org/schemas/common.json#/$defs/name`. The document URI
+must match the registered ID. The fragment selects the definition inside it.
+See [the executable example](schema_loader_test.go) for both valid and invalid input.
+
 ## Custom Keywords
 
 The [godoc](https://godoc.org/github.com/qri-io/jsonschema) gives an example of how to supply your own validators to extend the standard keywords supported by the spec.
