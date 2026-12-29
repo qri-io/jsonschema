@@ -1067,3 +1067,28 @@ func runBenchmark(b *testing.B, dataFn func(sampleSize int) (string, interface{}
 		})
 	}
 }
+
+func TestBooleanTypeDoesNotCoerceStrings(t *testing.T) {
+	var schema Schema
+	if err := json.Unmarshal([]byte(`{"type":"boolean"}`), &schema); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		input string
+		valid bool
+	}{
+		{`true`, true},
+		{`false`, true},
+		{`"true"`, false},
+		{`"false"`, false},
+		{`"1"`, false},
+	} {
+		errs, err := schema.ValidateBytes(context.Background(), []byte(tc.input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (len(errs) == 0) != tc.valid {
+			t.Errorf("input %s: expected valid=%v, got errors %v", tc.input, tc.valid, errs)
+		}
+	}
+}
