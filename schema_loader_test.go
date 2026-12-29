@@ -114,3 +114,32 @@ func TestCustomSchemaLoader(t *testing.T) {
 	}
 
 }
+
+func ExampleSchemaRegistry() {
+	defer jsonschema.ResetSchemaRegistry()
+	ctx := context.Background()
+	registry := jsonschema.GetSchemaRegistry()
+	common := jsonschema.Must(`{
+        "$id": "https://example.org/schemas/common.json",
+        "$defs": {"name": {"type": "string"}}
+    }`)
+	common.Register("", registry)
+	fmt.Println(registry.GetKnown("https://example.org/schemas/common.json") == common)
+
+	input := jsonschema.Must(`{
+        "$id": "https://example.org/schemas/input.json",
+        "type": "object",
+        "properties": {"name": {"$ref": "common.json#/$defs/name"}}
+    }`)
+	for _, doc := range []string{`{"name":"Ada"}`, `{"name":42}`} {
+		errs, err := input.ValidateBytes(ctx, []byte(doc))
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println(len(errs) == 0)
+	}
+	// Output:
+	// true
+	// true
+	// false
+}
